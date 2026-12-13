@@ -4,8 +4,8 @@ Run **MaxxECU MTune**, the tuning software for MaxxECU engine management, on a M
 
 🇮🇩 **[Baca dalam Bahasa Indonesia →](README.id.md)**
 
-![MaxxECU MTune 1.162.1 running on a MacBook (Apple M1, macOS 26) under Wine, with the BMW S54 base map open offline](docs/mtune-macos.jpg)
-*MTune 1.162.1 on an Apple M1 MacBook (macOS 26), opened from the MaxxECU MTune app with one of MTune's own base maps (BMW S54 NA). Offline: no ECU connected.*
+![MaxxECU MTune 1.162.1 running on a MacBook (Apple M1, macOS 26) under Wine, showing the fuel (VE) table of the BMW S54 base map](docs/mtune-fuel-table.jpg)
+*MTune 1.162.1 on an Apple M1 MacBook (macOS 26), opened from the MaxxECU MTune app: the fuel (VE) table of one of MTune's own base maps (BMW S54 NA). Offline: no ECU connected.*
 
 | | Status |
 |---|---|

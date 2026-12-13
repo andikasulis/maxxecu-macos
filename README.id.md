@@ -4,8 +4,8 @@ Jalankan **MaxxECU MTune**, software tuning untuk ECU MaxxECU, di Mac Apple Sili
 
 🇬🇧 **[Read in English →](README.md)**
 
-![MaxxECU MTune 1.162.1 berjalan di MacBook (Apple M1, macOS 26) lewat Wine, dengan base map BMW S54 terbuka offline](docs/mtune-macos.jpg)
-*MTune 1.162.1 di MacBook Apple M1 (macOS 26), dibuka dari app MaxxECU MTune dengan salah satu base map bawaan MTune (BMW S54 NA). Offline: tidak tersambung ke ECU.*
+![MaxxECU MTune 1.162.1 berjalan di MacBook (Apple M1, macOS 26) lewat Wine, menampilkan tabel bahan bakar (VE) dari base map BMW S54](docs/mtune-fuel-table.jpg)
+*MTune 1.162.1 di MacBook Apple M1 (macOS 26), dibuka dari app MaxxECU MTune: tabel bahan bakar (VE) dari salah satu base map bawaan MTune (BMW S54 NA). Offline: tidak tersambung ke ECU.*
 
 | | Status |
 |---|---|
