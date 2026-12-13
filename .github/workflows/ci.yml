@@ -8,9 +8,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ftd2xx64.dll is committed so users need no compiler. Rebuild it
-  # reproducibly, fail if the committed one differs, and run its tests under
-  # Wine against the simulated MaxxECU.
+  # ftd2xx64.dll is committed so users need no compiler. Check that the
+  # source builds, that the committed DLL exports every FT_* function, and
+  # run the tests under Wine with the committed DLL against the simulated
+  # MaxxECU. (Byte-identical rebuilds depend on the runner's mingw version,
+  # so a difference is only reported.)
   dll:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -23,8 +25,18 @@ jobs:
       - name: Build
         run: |
           cp bridge/ftd2xx64.dll /tmp/committed.dll
-          make -C bridge ftd2xx64.dll test/ft-test.exe
+          make -C bridge -B ftd2xx64.dll test/ft-test.exe
           sha256sum /tmp/committed.dll bridge/ftd2xx64.dll
+          cmp -s /tmp/committed.dll bridge/ftd2xx64.dll ||
+            echo "::notice::rebuilt ftd2xx64.dll differs from the committed one (toolchain $(x86_64-w64-mingw32-gcc -dumpversion))"
+          mv bridge/ftd2xx64.dll /tmp/rebuilt.dll
+          cp /tmp/committed.dll bridge/ftd2xx64.dll
+      - name: Committed DLL exports every FT_* function
+        run: |
+          x86_64-w64-mingw32-objdump -p bridge/ftd2xx64.dll | sed -n '/Ordinal\/Name Pointer/,/^$/p' > /tmp/exports.txt
+          n=$(grep -c ' FT_' /tmp/exports.txt)
+          echo "$n FT_* exports"
+          [[ $n -ge 56 ]]
       - name: Tests under Wine
         working-directory: bridge
         run: |
@@ -42,8 +54,6 @@ jobs:
           path: |
             bridge/ftd2xx64.dll
             bridge/test/ft-test.exe
-      - name: Committed DLL matches the build
-        run: cmp /tmp/committed.dll bridge/ftd2xx64.dll
 
   # wine/wow64cpu-rosetta.dll must be exactly Gcenx's Wine 11.18 DLL with
   # wine/patch_wow64cpu.py applied.
