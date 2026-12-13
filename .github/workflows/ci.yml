@@ -8,7 +8,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ftd2xx64.dll is committed so users don't need mingw-w64. Rebuild it
+  # ftd2xx64.dll is committed so users need no compiler. Rebuild it
   # reproducibly, fail if the committed one differs, and run its tests under
   # Wine against the simulated MaxxECU.
   dll:
@@ -37,30 +37,115 @@ jobs:
           wine64 ft-test.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: ftd2xx64-dll
-          path: bridge/ftd2xx64.dll
+          name: windows
+          path: |
+            bridge/ftd2xx64.dll
+            bridge/test/ft-test.exe
       - name: Committed DLL matches the build
         run: cmp /tmp/committed.dll bridge/ftd2xx64.dll
 
-  bridge:
+  # wine/wow64cpu-rosetta.dll must be exactly Gcenx's Wine 11.18 DLL with
+  # wine/patch_wow64cpu.py applied.
+  wine-patch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch the shipped wow64cpu.dll and compare
+        run: |
+          url=$(grep -m1 '^WINE_URL=' install.sh | cut -d= -f2-)
+          sha=$(grep -m1 '^WINE_SHA=' install.sh | cut -d= -f2-)
+          orig=$(grep -m1 '^WOW64CPU_SHA=' install.sh | cut -d= -f2 | cut -d' ' -f1)
+          curl -fsSL --retry 3 -o /tmp/wine.tar.xz "$url"
+          echo "$sha  /tmp/wine.tar.xz" | sha256sum -c
+          tar -xJf /tmp/wine.tar.xz -C /tmp --wildcards '*/x86_64-windows/wow64cpu.dll'
+          dll=$(find /tmp -path '*x86_64-windows/wow64cpu.dll' | head -n1)
+          echo "$orig  $dll" | sha256sum -c
+          python3 -I wine/patch_wow64cpu.py "$dll"
+          cmp "$dll" wine/wow64cpu-rosetta.dll
+
+  # bin/ftdi-bridge and bin/exe-icon are committed universal binaries.
+  native:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal binaries
+        run: |
+          command -v cmake >/dev/null || brew install cmake
+          bridge/build-universal.sh "$RUNNER_TEMP/bin"
+          for f in "$RUNNER_TEMP"/bin/*; do
+            [[ $(lipo -archs "$f") == "x86_64 arm64" ]]
+            vtool -show-build "$f" | grep -q 'minos 11.0'
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bin
+          path: ${{ runner.temp }}/bin/
+      - name: Committed binaries are universal and need only macOS
+        run: |
+          for f in bin/ftdi-bridge bin/exe-icon; do
+            lipo -archs "$f"
+            [[ $(lipo -archs "$f") == "x86_64 arm64" ]]
+            ! otool -L "$f" | tail -n +2 | grep -v -e '^\s*/usr/lib/' -e '^\s*/System/Library/'
+          done
+
+  # What a user does: run install.sh on a clean Mac, no MTune downloaded yet.
+  install:
+    needs: [dll, native]
     strategy:
       fail-fast: false
       matrix:
         runner: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      WINE: /Users/runner/Applications/Wine MTune.app/Contents/Resources/wine/bin/wine
     steps:
       - uses: actions/checkout@v4
-      - name: Build ftdi-bridge
+      - uses: actions/download-artifact@v4
+        with: { name: bin, path: bin }
+      - uses: actions/download-artifact@v4
+        with: { name: windows, path: bridge }
+      - name: install.sh
         run: |
-          brew install libftdi libusb pkg-config
-          make -C bridge ftdi-bridge
-          file bridge/ftdi-bridge
-      - name: Starts and lists no devices
+          chmod +x bin/*
+          rm -f ~/Downloads/MTune-Installer-*.msi
+          ./install.sh < /dev/null
+      - name: Installed
         run: |
-          FTDI_BRIDGE_PIDS=9728 bridge/ftdi-bridge > /tmp/bridge.log 2>&1 &
+          mtune="$HOME/.wine-mtune/drive_c/Program Files (x86)/MaxxECU MTune"
+          ls -la "$mtune/MaxxECU.exe" "$mtune/ftd2xx64.dll.orig" "$HOME/Applications/MaxxECU MTune.app/Contents/Resources/app.icns"
+          cmp bridge/ftd2xx64.dll "$mtune/ftd2xx64.dll"
+          ls "$HOME/Applications/Wine MTune.app/Contents/Resources/.maxxecu-macos-patched"
+      - name: Running again skips the done steps
+        run: ./install.sh < /dev/null | tee /tmp/again.log; grep -q 'MTune already installed' /tmp/again.log
+      - name: The bridge DLL works under the installed Wine
+        working-directory: bridge
+        run: |
+          export WINEPREFIX=$HOME/.wine-mtune WINEDEBUG=-all
+          cp test/ft-test.exe .
+          "$WINE" ft-test.exe nobridge
+          python3 -I test/fake-bridge.py > /tmp/fake.log 2>&1 &
+          fake=$!
           sleep 1
-          cat /tmp/bridge.log
-          grep -q 'listening on 127.0.0.1:9728' /tmp/bridge.log
-      - name: Installer syntax
-        run: zsh -n install.sh && zsh -n scripts/mtune
+          "$WINE" ft-test.exe
+          kill $fake
+      - name: MTune starts and the USB bridge comes up
+        run: |
+          export WINEPREFIX=$HOME/.wine-mtune
+          ( scripts/mtune > /tmp/mtune.log 2>&1 & )
+          for i in {1..60}; do nc -z 127.0.0.1 9728 && break; sleep 1; done
+          nc -z 127.0.0.1 9728
+          sleep 60
+          pgrep -fl MaxxECU.exe
+          cat ~/Library/Logs/maxxecu-macos/bridge.log
+          "${WINE%/wine}/wineserver" -k
+      - name: Uninstall
+        run: |
+          printf 'y\n' | script -q /dev/null ./install.sh --uninstall
+          [[ ! -e ~/.wine-mtune && ! -e "$HOME/Applications/MaxxECU MTune.app" && ! -e "$HOME/Applications/Wine MTune.app" ]]
+      - if: failure()
+        run: |
+          tail -100 ~/Library/Caches/maxxecu-macos/install.log 2>/dev/null || true
+          cat /tmp/mtune.log 2>/dev/null | grep -v -e mvk -e VK_ | tail -50 || true

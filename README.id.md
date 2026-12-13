@@ -15,16 +15,20 @@ Jalankan **MaxxECU MTune**, software tuning untuk ECU MaxxECU, di Mac Apple Sili
 
 ## Instal cepat
 
-1. Unduh installer MTune (`MTune-Installer-x.y.z.msi`) dari [maxxecu.com](https://www.maxxecu.com) → Downloads. Biarkan di folder **Downloads**.
-2. Tempel perintah ini di **Terminal**:
+Buka **Terminal** (tekan **⌘ Space**, ketik `Terminal`, tekan Return), tempel baris ini lalu tekan Return:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/andikasulis/maxxecu-macos/main/install.sh | zsh
 ```
 
-Installer memeriksa Mac Anda, memasang Wine dan MTune, mem-build bridge USB, lalu menambahkan **MaxxECU MTune** ke `~/Applications`. Prosesnya sekitar 5 menit. Aman dijalankan ulang: langkah yang sudah selesai dilewati. Untuk memasang MTune versi baru, unduh `.msi` barunya lalu jalankan lagi.
+Selesai. Installer akan:
 
-- **Sebelum mulai:** Homebrew ([cara memasangnya di Apple Silicon dan Intel](https://github.com/andikasulis/link-ecu-macos/blob/main/docs/homebrew.id.md)) dan Command Line Tools (`xcode-select --install`). Di Apple Silicon, pasang juga Rosetta 2 (`softwareupdate --install-rosetta --agree-to-license`). Installer memeriksa semuanya dan memberi tahu kalau ada yang kurang.
+1. memeriksa Mac Anda: macOS 11 atau lebih baru, ruang kosong sekitar 4 GB; di Apple Silicon, installer menawarkan pemasangan Rosetta 2 kalau belum ada (macOS bisa meminta password Anda untuk itu);
+2. mengunduh MTune terbaru dari maxxecu.com, atau memakai `MTune-Installer-*.msi` yang sudah ada di folder **Downloads**;
+3. memasang Wine dan MTune, menyiapkan bridge USB, lalu menambahkan **MaxxECU MTune** ke `~/Applications`.
+
+Prosesnya 5 sampai 10 menit, tergantung kecepatan internet. Tidak perlu apa-apa lagi: tanpa Homebrew, tanpa Xcode. Aman dijalankan ulang, dan menjalankannya lagi sekaligus memperbarui semuanya, termasuk ke MTune versi baru.
+
 - **File .msi ada di tempat lain?** Berikan path-nya: `curl -fsSL …/install.sh | zsh -s -- ~/path/ke/MTune-Installer-1.162.1.msi`
 - **Sudah memakai [link-ecu-macos](https://github.com/andikasulis/link-ecu-macos)?** Wine-nya dipakai ulang, jadi tidak ada unduhan besar.
 
@@ -46,9 +50,11 @@ MTune ── FTD2XX_NET.dll ── ftd2xx64.dll (repo ini) ──TCP 127.0.0.1:9
 ```
 
 - **`bridge/ftd2xx64.dll`** menggantikan DLL FTDI di folder MTune (aslinya disimpan sebagai `ftd2xx64.dll.orig`). DLL ini punya ke-55 fungsi `FT_*` yang dicari wrapper .NET dari FTDI, dan meneruskannya ke bridge.
-- **`bridge/ftdi-bridge`** adalah program macOS native yang memegang perangkat USB lewat libftdi. Satu thread pembaca per perangkat menampung byte yang masuk seperti driver FTDI, jadi pertanyaan MTune "berapa byte yang menunggu?" langsung terjawab.
+- **`bin/ftdi-bridge`** adalah program macOS native (universal: Apple Silicon dan Intel, macOS 11+) yang memegang perangkat USB lewat libftdi. Satu thread pembaca per perangkat menampung byte yang masuk seperti driver FTDI, jadi pertanyaan MTune "berapa byte yang menunggu?" langsung terjawab.
 - **`scripts/mtune`** (yang dijalankan app) menyalakan bridge, memasang kembali DLL bridge kalau update MTune mengembalikan DLL FTDI, menjalankan MTune, lalu mematikan bridge saat MTune ditutup.
 - **.NET** berasal dari wine-mono, yang sudah ikut bersama Wine. Tidak perlu memasang .NET dari Microsoft.
+- **Driver Windows dari FTDI**, yang coba dipasang oleh installer MTune, dilewati: driver itu tidak bisa jalan di Wine (akan berhenti di kotak "DPInst.exe does not execute"), dan bridge yang menggantikannya.
+- **Di Apple Silicon**, Wine berjalan lewat Rosetta 2 dengan satu perbaikan kecil di `wow64cpu.dll`; lihat [wine/README.md](wine/README.md).
 
 Yang dibuat installer: `~/.wine-mtune` (prefix Wine berisi MTune), `~/Applications/MaxxECU MTune.app`, `~/Library/Application Support/maxxecu-macos` (repo ini, kalau dipasang lewat curl), `~/Library/Caches/maxxecu-macos`, dan `~/Applications/Wine MTune.app` kecuali Wine dari link-ecu-macos dipakai ulang.
 
@@ -69,21 +75,22 @@ Direkam dengan ECU tiruan (`FTD2XX_TRACE`): daftar perangkat, buka berdasarkan n
 ## Build
 
 ```bash
-make -C bridge                 # ftdi-bridge (butuh libftdi, libusb) dan ftd2xx64.dll (butuh mingw-w64)
+make -C bridge                  # bridge/ftdi-bridge (butuh libftdi, libusb) dan ftd2xx64.dll (butuh mingw-w64)
+bridge/build-universal.sh       # bin/ftdi-bridge dan bin/exe-icon, universal dan mandiri (butuh cmake)
 make -C bridge test/ft-test.exe
 python3 -I bridge/test/fake-bridge.py &   # MaxxECU tiruan yang memantulkan data yang dikirim
 WINEPREFIX=~/.wine-mtune wine bridge/test/ft-test.exe   # jalankan dari bridge/, di sebelah ftd2xx64.dll
 ```
 
-`bridge/ftd2xx64.dll` ikut di-commit supaya pengguna tidak perlu mingw-w64. DLL ini di-build secara reproducible; CI mem-build ulang dan gagal kalau file yang di-commit berbeda.
+Installer memakai file jadi supaya pengguna tidak perlu compiler: `bridge/ftd2xx64.dll`, `bin/ftdi-bridge`, `bin/exe-icon`, dan `wine/wow64cpu-rosetta.dll`. CI mem-build ulang dan memeriksa semuanya. CI juga menjalankan installer lengkap seperti pengguna biasa di Apple Silicon dan Intel, termasuk mengunduh MTune, lalu menjalankan MTune bersama bridge.
 
 ## Uninstall
 
 ```bash
-rm -rf ~/.wine-mtune ~/Applications/"MaxxECU MTune.app" ~/Library/Application\ Support/maxxecu-macos ~/Library/Caches/maxxecu-macos ~/Library/Logs/maxxecu-macos
+curl -fsSL https://raw.githubusercontent.com/andikasulis/maxxecu-macos/main/install.sh | zsh -s -- --uninstall
 ```
 
-Hapus juga `~/Applications/Wine MTune.app` kalau dibuat oleh installer (Wine milik link-ecu-macos tidak disentuh).
+Installer menampilkan apa saja yang akan dihapus dan bertanya dulu. Wine hanya dihapus kalau dipasang oleh installer ini (Wine milik link-ecu-macos tetap ada). File yang Anda simpan di folder Mac sendiri tetap ada.
 
 ## Kredit
 

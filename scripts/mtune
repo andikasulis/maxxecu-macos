@@ -9,7 +9,8 @@
 # MTune closes.
 #
 # Environment: WINE (wine binary), WINEPREFIX, MTUNE_DIR (Windows install
-# folder as a macOS path), FTDI_BRIDGE_PORT, BRIDGE_LOG.
+# folder as a macOS path), FTDI_BRIDGE_PORT, BRIDGE_LOG, BRIDGE (the
+# ftdi-bridge binary).
 emulate -R zsh
 setopt no_unset
 
@@ -21,7 +22,7 @@ repo=${0:A:h:h}
 : ${BRIDGE_LOG:="$HOME/Library/Logs/maxxecu-macos/bridge.log"}
 export WINEPREFIX FTDI_BRIDGE_PORT WINEDEBUG=${WINEDEBUG:--all}
 
-BRIDGE=$repo/bridge/ftdi-bridge
+: ${BRIDGE:="$repo/bin/ftdi-bridge"}   # make -C bridge builds bridge/ftdi-bridge for development
 DLL=$repo/bridge/ftd2xx64.dll
 MAXXECU_PID=9728
 BRIDGE_START_WAIT=30   # tenths of a second
@@ -30,7 +31,7 @@ die() { print -u2 "mtune: $*"; exit 1; }
 
 [[ -x $WINE ]] || die "Wine not found at $WINE; run install.sh"
 [[ -f $MTUNE_DIR/MaxxECU.exe ]] || die "MTune not found in $MTUNE_DIR; run install.sh"
-[[ -x $BRIDGE && -f $DLL ]] || die "bridge not built in $repo/bridge; run install.sh"
+[[ -x $BRIDGE && -f $DLL ]] || die "USB bridge missing ($BRIDGE or $DLL); run install.sh"
 
 bridge_up() { nc -z 127.0.0.1 $FTDI_BRIDGE_PORT >/dev/null 2>&1; }
 

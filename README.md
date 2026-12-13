@@ -15,16 +15,20 @@ Run **MaxxECU MTune**, the tuning software for MaxxECU engine management, on a M
 
 ## Quick install
 
-1. Download the MTune installer (`MTune-Installer-x.y.z.msi`) from [maxxecu.com](https://www.maxxecu.com) → Downloads. Leave it in **Downloads**.
-2. Paste this into **Terminal**:
+Open **Terminal** (press **⌘ Space**, type `Terminal`, press Return), paste this line and press Return:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/andikasulis/maxxecu-macos/main/install.sh | zsh
 ```
 
-The installer checks your Mac, installs Wine and MTune, builds the USB bridge and adds **MaxxECU MTune** to `~/Applications`. It takes about 5 minutes. It is safe to run again: steps that are already done are skipped. To install a newer MTune, download the new `.msi` and run it again.
+That's all. The installer:
 
-- **Before you start:** Homebrew ([how to install it on Apple Silicon and Intel](https://github.com/andikasulis/link-ecu-macos/blob/main/docs/homebrew.md)) and the Command Line Tools (`xcode-select --install`). On Apple Silicon you also need Rosetta 2 (`softwareupdate --install-rosetta --agree-to-license`). The installer checks these and tells you what is missing.
+1. checks your Mac: macOS 11 or newer, about 4 GB free; on Apple Silicon it offers to install Rosetta 2 if it is missing (macOS may ask for your password for that);
+2. downloads the current MTune from maxxecu.com, or uses the `MTune-Installer-*.msi` already in your **Downloads** folder;
+3. installs Wine and MTune, sets up the USB bridge and adds **MaxxECU MTune** to `~/Applications`.
+
+It takes 5 to 10 minutes, depending on your internet connection. Nothing else is needed: no Homebrew, no Xcode tools. Running it again is safe and updates everything, including a newer MTune.
+
 - **The .msi is somewhere else?** Pass its path: `curl -fsSL …/install.sh | zsh -s -- ~/path/to/MTune-Installer-1.162.1.msi`
 - **Already using [link-ecu-macos](https://github.com/andikasulis/link-ecu-macos)?** Its Wine is reused, so nothing big is downloaded.
 
@@ -46,9 +50,11 @@ MTune ── FTD2XX_NET.dll ── ftd2xx64.dll (this repo) ──TCP 127.0.0.1:
 ```
 
 - **`bridge/ftd2xx64.dll`** replaces FTDI's DLL in MTune's folder (the original is kept as `ftd2xx64.dll.orig`). It has all 55 `FT_*` functions that FTDI's .NET wrapper looks up and forwards them to the bridge.
-- **`bridge/ftdi-bridge`** is a native macOS program that owns the USB device through libftdi. A reader thread per device buffers incoming bytes the way FTDI's driver does, so MTune's "how many bytes are waiting?" calls are answered at once.
+- **`bin/ftdi-bridge`** is a native macOS program (universal: Apple Silicon and Intel, macOS 11+) that owns the USB device through libftdi. A reader thread per device buffers incoming bytes the way FTDI's driver does, so MTune's "how many bytes are waiting?" calls are answered at once.
 - **`scripts/mtune`** (what the app runs) starts the bridge, puts the bridge DLL back if an MTune update restored FTDI's, runs MTune, and stops the bridge when MTune closes.
 - **.NET** comes from wine-mono, which ships with Wine. No Microsoft .NET install is needed.
+- **FTDI's Windows driver**, which MTune's own installer tries to install, is skipped: it can't work under Wine (it would stop at a "DPInst.exe does not execute" box), and the bridge takes its place.
+- **On Apple Silicon** Wine runs under Rosetta 2 with one small fix in `wow64cpu.dll`; see [wine/README.md](wine/README.md).
 
 Everything the installer creates: `~/.wine-mtune` (Wine prefix with MTune), `~/Applications/MaxxECU MTune.app`, `~/Library/Application Support/maxxecu-macos` (this repo, when installed with curl), `~/Library/Caches/maxxecu-macos`, and `~/Applications/Wine MTune.app` unless link-ecu-macos's Wine was reused.
 
@@ -69,21 +75,22 @@ Traced with a simulated ECU (`FTD2XX_TRACE`): list devices, open by serial numbe
 ## Building
 
 ```bash
-make -C bridge                 # ftdi-bridge (needs libftdi, libusb) and ftd2xx64.dll (needs mingw-w64)
+make -C bridge                  # bridge/ftdi-bridge (needs libftdi, libusb) and ftd2xx64.dll (needs mingw-w64)
+bridge/build-universal.sh       # bin/ftdi-bridge and bin/exe-icon, universal and self-contained (needs cmake)
 make -C bridge test/ft-test.exe
 python3 -I bridge/test/fake-bridge.py &   # a simulated MaxxECU that echoes what it is sent
 WINEPREFIX=~/.wine-mtune wine bridge/test/ft-test.exe   # run from bridge/, next to ftd2xx64.dll
 ```
 
-`bridge/ftd2xx64.dll` is committed so users don't need mingw-w64. It is built reproducibly; CI rebuilds it and fails if the committed file differs.
+The installer uses prebuilt files so users need no compiler: `bridge/ftd2xx64.dll`, `bin/ftdi-bridge`, `bin/exe-icon` and `wine/wow64cpu-rosetta.dll`. CI rebuilds each of them and checks them, and on Apple Silicon and Intel runs the whole installer as a user would, MTune download included, then starts MTune with the bridge.
 
 ## Uninstall
 
 ```bash
-rm -rf ~/.wine-mtune ~/Applications/"MaxxECU MTune.app" ~/Library/Application\ Support/maxxecu-macos ~/Library/Caches/maxxecu-macos ~/Library/Logs/maxxecu-macos
+curl -fsSL https://raw.githubusercontent.com/andikasulis/maxxecu-macos/main/install.sh | zsh -s -- --uninstall
 ```
 
-Also remove `~/Applications/Wine MTune.app` if the installer created it (it doesn't touch link-ecu-macos's Wine).
+It lists what it will remove and asks first. Wine is removed only if this installer put it there (link-ecu-macos's Wine stays). Files you saved in your Mac's own folders stay.
 
 ## Credits
 
