@@ -7,9 +7,9 @@ Jalankan **MaxxECU MTune**, software tuning untuk ECU MaxxECU, di Mac Apple Sili
 | | Status |
 |---|---|
 | MTune 1.162 berjalan (Apple M1, macOS 26) | ✅ Terbuka, semua menu dan halaman jalan, map offline bisa diedit |
+| Installer di Mac bersih, Apple Silicon dan Intel | ✅ Diuji CI di setiap perubahan (macOS 26), termasuk mengunduh dan menjalankan MTune |
 | Bridge USB: MTune menemukan dan membuka ECU, berkomunikasi lewat bridge | ✅ Diuji dengan ECU tiruan |
 | Tersambung ke MaxxECU sungguhan | ⏳ Belum diuji: mohon laporkan hasil Anda |
-| Mac Intel | Seharusnya sama (Wine berjalan langsung); belum diuji |
 
 > **Tidak berafiliasi dengan MaxxECU / Maxxtuning.** Repo ini tidak berisi software MaxxECU, FTDI, atau Microsoft. Anda mengunduh MTune sendiri dari maxxecu.com. Tuning mesin bisa merusak mesin. Simpan salinan map sebelum menulis apa pun ke ECU, dan baru tulis map setelah koneksi terlihat stabil.
 
@@ -70,6 +70,7 @@ Direkam dengan ECU tiruan (`FTD2XX_TRACE`): daftar perangkat, buka berdasarkan n
   FTD2XX_TRACE='Z:\tmp\ftd2xx-trace.txt' FTDI_BRIDGE_LOG=1 ~/Library/Application\ Support/maxxecu-macos/scripts/mtune
   ```
   Panggilan DLL tercatat di `/tmp/ftd2xx-trace.txt`, dan panggilan bridge di `~/Library/Logs/maxxecu-macos/bridge.log`. Mohon lampirkan keduanya saat membuka issue.
+- **MTune berhenti lama di layar pembuka ("updating version display").** MTune membuka lagi tab terakhir yang dipakai, dan kalau mulai di tab **Shortcuts**, MTune hang di Wine. Launcher selalu mengembalikannya ke **ECU Tuning** sebelum MTune dibuka. Jadi tutup MTune (lewat Dock, atau `pkill -f MaxxECU.exe`), lalu buka lagi dari app-nya. Pembukaan pertama kali memang sekitar satu menit.
 - **Pesan scan Wi-Fi di log** (`WlanRegisterNotification … not implemented`) tidak berbahaya: Wine tidak punya API Wi-Fi. Koneksi lewat modul Wi-Fi MaxxECU belum didukung.
 
 ## Build

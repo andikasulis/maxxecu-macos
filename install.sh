@@ -3,7 +3,7 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/andikasulis/maxxecu-macos/main/install.sh | zsh
 #   ./install.sh [path/to/MTune-Installer-x.y.z.msi]
-#   ./install.sh --uninstall
+#   ./install.sh --uninstall [--yes]
 #
 # Needs nothing but macOS 11 or newer (and Rosetta 2 on Apple Silicon, which
 # it offers to install): no Homebrew, no Xcode tools. It uses the newest
@@ -77,6 +77,7 @@ APP=$LAUNCHER_DIR/MaxxECU\ MTune.app
 LOG=$CACHE_DIR/install.log
 msi=
 msi_downloaded=0
+assume_yes=0
 
 # ---------- output ----------
 step_no=0
@@ -89,7 +90,8 @@ die()  { print -P "\n%F{red}✗ $*%f" >&2; print "  Log: $LOG" >&2; exit 1; }
 usage() {
     cat <<'EOF'
 Usage: install.sh [path/to/MTune-Installer-x.y.z.msi]
-       install.sh --uninstall
+       install.sh --uninstall [--yes]
+  --yes answers yes to every question (Rosetta 2, uninstall).
   Without a path, the newest ~/Downloads/MTune-Installer-*.msi is used,
   or the current MTune is downloaded from maxxecu.com.
 EOF
@@ -113,6 +115,7 @@ sha_ok() { [[ -f $1 ]] && [[ $(sha256 "$1") == $2 ]]; }
 # Yes/no from the keyboard, also when this script arrives through a pipe.
 ask_yes() {
     local answer
+    (( assume_yes )) && return 0
     { print -n "    $1 [Y/n] " >/dev/tty && read -r answer </dev/tty; } 2>/dev/null || return 1
     [[ -z $answer || $answer == [Yy]* ]]
 }
@@ -373,15 +376,17 @@ uninstall() {
 }
 
 main() {
-    local a
+    local a do_uninstall=0
     for a in "$@"; do
         case $a in
             -h|--help) usage; exit 0 ;;
-            --uninstall) uninstall; exit 0 ;;
+            --uninstall) do_uninstall=1 ;;
+            -y|--yes) assume_yes=1 ;;
             -*) usage >&2; exit 2 ;;
             *) msi=${a:A} ;;
         esac
     done
+    if (( do_uninstall )); then uninstall; exit 0; fi
     mkdir -p "$CACHE_DIR"
     print "== install.sh $(date) on $(sw_vers -productVersion) $(uname -m)" >>"$LOG"
     preflight

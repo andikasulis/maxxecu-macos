@@ -7,9 +7,9 @@ Run **MaxxECU MTune**, the tuning software for MaxxECU engine management, on a M
 | | Status |
 |---|---|
 | MTune 1.162 runs (Apple M1, macOS 26) | ✅ Opens, all menus and pages work, offline maps can be edited |
+| Installer on a clean Mac, Apple Silicon and Intel | ✅ Tested in CI on every change (macOS 26), MTune download and start included |
 | USB bridge: MTune finds and opens the ECU, talks through the bridge | ✅ Tested with a simulated ECU |
 | Connected to a real MaxxECU | ⏳ Not tested yet: please report your results |
-| Intel Mac | Should work the same way (Wine runs natively); not tested yet |
 
 > **Not affiliated with MaxxECU / Maxxtuning.** This repo contains no MaxxECU, FTDI or Microsoft software. You download MTune from maxxecu.com yourself. Tuning an engine can destroy it. Save a copy of your map before writing anything to the ECU, and only write once you have seen the connection stay stable.
 
@@ -70,6 +70,7 @@ Traced with a simulated ECU (`FTD2XX_TRACE`): list devices, open by serial numbe
   FTD2XX_TRACE='Z:\tmp\ftd2xx-trace.txt' FTDI_BRIDGE_LOG=1 ~/Library/Application\ Support/maxxecu-macos/scripts/mtune
   ```
   The DLL's calls go to `/tmp/ftd2xx-trace.txt`; the bridge's to `~/Library/Logs/maxxecu-macos/bridge.log`. Please attach both when you open an issue.
+- **MTune sits on its splash screen ("updating version display") for minutes.** MTune reopens the tab you used last, and started on the **Shortcuts** tab it hangs under Wine. The launcher switches it back to **ECU Tuning** before every start, so quit MTune (in the Dock, or `pkill -f MaxxECU.exe`) and open it again from the app. The first start ever takes about a minute.
 - **Wi-Fi scan messages in the log** (`WlanRegisterNotification … not implemented`) are harmless: Wine has no Wi-Fi API. Connecting over the MaxxECU Wi-Fi module is not supported.
 
 ## Building

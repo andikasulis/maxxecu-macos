@@ -144,7 +144,7 @@ jobs:
           "${WINE%/wine}/wineserver" -k
       - name: Uninstall
         run: |
-          printf 'y\n' | script -q /dev/null ./install.sh --uninstall
+          ./install.sh --uninstall --yes
           [[ ! -e ~/.wine-mtune && ! -e "$HOME/Applications/MaxxECU MTune.app" && ! -e "$HOME/Applications/Wine MTune.app" ]]
       - if: failure()
         run: |
