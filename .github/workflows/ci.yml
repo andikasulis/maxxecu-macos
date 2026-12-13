@@ -172,7 +172,7 @@ jobs:
           grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log
           if [[ -s /tmp/nodev.log ]]; then cat /tmp/nodev.log; exit 1; fi
           pgrep -fl MaxxECU.exe
-          "${WINE%/wine}/wineserver" -k
+          WINEPREFIX=$HOME/.wine-mtune "${WINE%/wine}/wineserver" -k
       - name: Uninstall
         run: |
           ./install.sh --uninstall --yes
