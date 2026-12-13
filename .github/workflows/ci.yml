@@ -118,11 +118,27 @@ jobs:
         with: { name: bin, path: bin }
       - uses: actions/download-artifact@v4
         with: { name: windows, path: bridge }
-      - name: install.sh
+      # A user's Mac may have nothing beyond macOS: no git, Homebrew, Python
+      # or Xcode tools. Run the installer with only macOS's own folders on
+      # PATH, and with stand-ins for developer tools that macOS ships only as
+      # stubs (they would pop up "install the command line developer tools").
+      - name: install.sh with only what macOS ships
         run: |
           chmod +x bin/*
           rm -f ~/Downloads/MTune-Installer-*.msi
-          ./install.sh < /dev/null
+          mkdir -p /tmp/nodev
+          for t in git python python3 pip3 brew make cc gcc clang xcodebuild xcrun swift lipo node npm ruby; do
+            printf '#!/bin/sh\necho "installer called %s" >> /tmp/nodev.log\nexit 127\n' "$t" > /tmp/nodev/$t
+            chmod +x /tmp/nodev/$t
+          done
+          env -i HOME="$HOME" USER="$USER" LOGNAME="$USER" TMPDIR="$TMPDIR" LANG=en_US.UTF-8 \
+            PATH=/tmp/nodev:/usr/bin:/bin:/usr/sbin:/sbin /bin/zsh ./install.sh < /dev/null
+          if [[ -s /tmp/nodev.log ]]; then cat /tmp/nodev.log; exit 1; fi
+      - name: The sources download without git (what the curl one-liner does)
+        run: |
+          url=$(grep -m1 '^REPO_TARBALL=' install.sh | cut -d= -f2-)
+          mkdir /tmp/src && /usr/bin/curl -fsSL "$url" | /usr/bin/tar -xz -C /tmp/src --strip-components 1
+          ls /tmp/src/install.sh /tmp/src/scripts/mtune /tmp/src/bin/ftdi-bridge /tmp/src/bridge/ftd2xx64.dll
       - name: Installed
         run: |
           mtune="$HOME/.wine-mtune/drive_c/Program Files (x86)/MaxxECU MTune"
@@ -144,8 +160,9 @@ jobs:
           kill $fake
       - name: MTune starts and the USB bridge comes up
         run: |
-          export WINEPREFIX=$HOME/.wine-mtune
-          ( scripts/mtune > /tmp/mtune.log 2>&1 & )
+          # as the MaxxECU MTune app starts it: macOS's own PATH only
+          ( env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" PATH=/tmp/nodev:/usr/bin:/bin:/usr/sbin:/sbin \
+              WINE="$WINE" WINEPREFIX="$HOME/.wine-mtune" /bin/zsh scripts/mtune > /tmp/mtune.log 2>&1 & )
           for i in {1..60}; do nc -z 127.0.0.1 9728 && break; sleep 1; done
           nc -z 127.0.0.1 9728
           # the main window is up once MTune logs "page show time"; the
@@ -153,6 +170,7 @@ jobs:
           for i in {1..600}; do grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log && break; sleep 1; done
           cat ~/Library/Logs/maxxecu-macos/bridge.log
           grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log
+          if [[ -s /tmp/nodev.log ]]; then cat /tmp/nodev.log; exit 1; fi
           pgrep -fl MaxxECU.exe
           "${WINE%/wine}/wineserver" -k
       - name: Uninstall
