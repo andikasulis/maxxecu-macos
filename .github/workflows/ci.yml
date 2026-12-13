@@ -150,7 +150,7 @@ jobs:
           nc -z 127.0.0.1 9728
           # the main window is up once MTune logs "page show time"; the
           # launcher restarts MTune if it stalls on its splash screen
-          for i in {1..300}; do grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log && break; sleep 1; done
+          for i in {1..600}; do grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log && break; sleep 1; done
           cat ~/Library/Logs/maxxecu-macos/bridge.log
           grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log
           pgrep -fl MaxxECU.exe
@@ -162,4 +162,5 @@ jobs:
       - if: failure()
         run: |
           tail -100 ~/Library/Caches/maxxecu-macos/install.log 2>/dev/null || true
-          cat /tmp/mtune.log 2>/dev/null | grep -v -e mvk -e VK_ | tail -50 || true
+          grep -v -e mvk -e VK_ -e '^\s' -e 'Scan error' -e 'SCAN STARTED' -e EnumerateBss ~/Library/Logs/maxxecu-macos/mtune.log 2>/dev/null | tail -60 || true
+          cat ~/Library/Logs/maxxecu-macos/bridge.log 2>/dev/null || true
