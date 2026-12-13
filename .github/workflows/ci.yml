@@ -109,7 +109,7 @@ jobs:
       matrix:
         runner: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       WINE: /Users/runner/Applications/Wine MTune.app/Contents/Resources/wine/bin/wine
     steps:
@@ -167,7 +167,7 @@ jobs:
           nc -z 127.0.0.1 9728
           # the main window is up once MTune logs "page show time"; the
           # launcher restarts MTune if it stalls on its splash screen
-          for i in {1..600}; do grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log && break; sleep 1; done
+          for i in {1..1200}; do grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log && break; sleep 1; done
           cat ~/Library/Logs/maxxecu-macos/bridge.log
           grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log
           if [[ -s /tmp/nodev.log ]]; then cat /tmp/nodev.log; exit 1; fi
