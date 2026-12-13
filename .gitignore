@@ -1,0 +1,4 @@
+bridge/ftdi-bridge
+bridge/test/*.exe
+vendor/
+*.msi

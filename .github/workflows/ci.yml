@@ -1,0 +1,66 @@
+name: ci
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ftd2xx64.dll is committed so users don't need mingw-w64. Rebuild it
+  # reproducibly, fail if the committed one differs, and run its tests under
+  # Wine against the simulated MaxxECU.
+  dll:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mingw-w64 and Wine
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q gcc-mingw-w64-x86-64 wine64
+      - name: Build
+        run: |
+          cp bridge/ftd2xx64.dll /tmp/committed.dll
+          make -C bridge ftd2xx64.dll test/ft-test.exe
+          sha256sum /tmp/committed.dll bridge/ftd2xx64.dll
+      - name: Tests under Wine
+        working-directory: bridge
+        run: |
+          export WINEDEBUG=-all WINEPREFIX=$RUNNER_TEMP/prefix
+          wine64 wineboot -i >/dev/null 2>&1 || true
+          cp test/ft-test.exe .
+          wine64 ft-test.exe nobridge
+          python3 -I test/fake-bridge.py > /tmp/fake.log 2>&1 &
+          sleep 1
+          wine64 ft-test.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ftd2xx64-dll
+          path: bridge/ftd2xx64.dll
+      - name: Committed DLL matches the build
+        run: cmp /tmp/committed.dll bridge/ftd2xx64.dll
+
+  bridge:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ftdi-bridge
+        run: |
+          brew install libftdi libusb pkg-config
+          make -C bridge ftdi-bridge
+          file bridge/ftdi-bridge
+      - name: Starts and lists no devices
+        run: |
+          FTDI_BRIDGE_PIDS=9728 bridge/ftdi-bridge > /tmp/bridge.log 2>&1 &
+          sleep 1
+          cat /tmp/bridge.log
+          grep -q 'listening on 127.0.0.1:9728' /tmp/bridge.log
+      - name: Installer syntax
+        run: zsh -n install.sh && zsh -n scripts/mtune
