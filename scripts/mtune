@@ -28,6 +28,7 @@ DLL=$repo/bridge/ftd2xx64.dll
 MAXXECU_PID=9728
 BRIDGE_START_WAIT=30   # tenths of a second
 SPLASH_STALL_SECS=10   # a good start shows the main window 1 s after the stall point
+START_LIMIT_SECS=240   # any start that shows no main window by then is stuck too
 MAX_STARTS=5
 
 die() { print -u2 "mtune: $*"; exit 1; }
@@ -66,13 +67,14 @@ start_mtune() {
 
 # 0: the main window is up (or MTune exited); 1: stuck on the splash screen
 main_window_up() {
-    local stalled_since=0
+    local started=$SECONDS stalled_since=0
     while kill -0 $mtune_pid 2>/dev/null; do
         grep -q 'page show time' "$MTUNE_LOG" && return 0
         if (( ! stalled_since )) && grep -q 'UpdateShortcutsTreeView' "$MTUNE_LOG"; then
             stalled_since=$SECONDS
         fi
         (( stalled_since && SECONDS - stalled_since > SPLASH_STALL_SECS )) && return 1
+        (( SECONDS - started > START_LIMIT_SECS )) && return 1
         sleep 1
     done
     return 0
@@ -85,8 +87,8 @@ for attempt in {1..$MAX_STARTS}; do
     main_window_up && break
     print "mtune: stuck on the splash screen; starting MTune again ($attempt/$MAX_STARTS)" >>"$BRIDGE_LOG"
     "${WINE:h}/wineserver" -k 2>/dev/null
+    "${WINE:h}/wineserver" -w 2>/dev/null   # let Wine shut down fully first
     wait $mtune_pid 2>/dev/null
-    sleep 2
 done
 wait $mtune_pid
 rc=$?
