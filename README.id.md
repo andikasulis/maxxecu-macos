@@ -4,6 +4,9 @@ Jalankan **MaxxECU MTune**, software tuning untuk ECU MaxxECU, di Mac Apple Sili
 
 🇬🇧 **[Read in English →](README.md)**
 
+![MaxxECU MTune 1.162.1 berjalan di MacBook (Apple M1, macOS 26) lewat Wine, dengan base map BMW S54 terbuka offline](docs/mtune-macos.jpg)
+*MTune 1.162.1 di MacBook Apple M1 (macOS 26), dibuka dari app MaxxECU MTune dengan salah satu base map bawaan MTune (BMW S54 NA). Offline: tidak tersambung ke ECU.*
+
 | | Status |
 |---|---|
 | MTune 1.162 berjalan (Apple M1, macOS 26) | ✅ Terbuka, semua menu dan halaman jalan, map offline bisa diedit |
@@ -70,7 +73,7 @@ Direkam dengan ECU tiruan (`FTD2XX_TRACE`): daftar perangkat, buka berdasarkan n
   FTD2XX_TRACE='Z:\tmp\ftd2xx-trace.txt' FTDI_BRIDGE_LOG=1 ~/Library/Application\ Support/maxxecu-macos/scripts/mtune
   ```
   Panggilan DLL tercatat di `/tmp/ftd2xx-trace.txt`, dan panggilan bridge di `~/Library/Logs/maxxecu-macos/bridge.log`. Mohon lampirkan keduanya saat membuka issue.
-- **MTune berhenti lama di layar pembuka ("updating version display").** MTune membuka lagi tab terakhir yang dipakai, dan kalau mulai di tab **Shortcuts**, MTune hang di Wine. Launcher selalu mengembalikannya ke **ECU Tuning** sebelum MTune dibuka. Jadi tutup MTune (lewat Dock, atau `pkill -f MaxxECU.exe`), lalu buka lagi dari app-nya. Pembukaan pertama kali memang sekitar satu menit.
+- **MTune kadang butuh satu-dua menit untuk terbuka.** Di Wine, kira-kira separuh start MTune berhenti selamanya di layar pembuka ("MTune is updating version display…"). Ini juga terjadi dengan DLL asli FTDI, jadi bukan karena bridge USB, dan tidak bisa dihindari lewat jaringan atau pengaturan. Log MTune selalu berhenti tepat setelah `UpdateShortcutsTreeView`; pada start yang berhasil, jendela utama (`page show time`) muncul satu detik kemudian. Kemungkinan besar ada pesan antara thread layar pembuka MTune dan jendela utamanya yang hilang di Wine. Launcher memantau hal ini dan menjalankan ulang MTune sendiri, maksimal 5 kali, sekitar 35 detik per percobaan. Setiap restart dicatat di `~/Library/Logs/maxxecu-macos/bridge.log`; output MTune sendiri ada di `mtune.log` di folder yang sama.
 - **Pesan scan Wi-Fi di log** (`WlanRegisterNotification … not implemented`) tidak berbahaya: Wine tidak punya API Wi-Fi. Koneksi lewat modul Wi-Fi MaxxECU belum didukung.
 
 ## Build

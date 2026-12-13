@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Start MaxxECU MTune under Wine with the USB bridge.
 #
-#   scripts/mtune
+#   scripts/mtune [MTune arguments, e.g. a Windows path to a .MaxxECU-save]
 #
 # Starts ftdi-bridge (MaxxECU's FT230X, 0403:9728) unless one is already
 # listening, makes sure MTune loads the bridge's ftd2xx64.dll (an MTune
@@ -20,12 +20,15 @@ repo=${0:A:h:h}
 : ${MTUNE_DIR:="$WINEPREFIX/drive_c/Program Files (x86)/MaxxECU MTune"}
 : ${FTDI_BRIDGE_PORT:=9728}
 : ${BRIDGE_LOG:="$HOME/Library/Logs/maxxecu-macos/bridge.log"}
+: ${MTUNE_LOG:="${BRIDGE_LOG:h}/mtune.log"}
 export WINEPREFIX FTDI_BRIDGE_PORT WINEDEBUG=${WINEDEBUG:--all}
 
 : ${BRIDGE:="$repo/bin/ftdi-bridge"}   # make -C bridge builds bridge/ftdi-bridge for development
 DLL=$repo/bridge/ftd2xx64.dll
 MAXXECU_PID=9728
 BRIDGE_START_WAIT=30   # tenths of a second
+SPLASH_STALL_SECS=10   # a good start shows the main window 1 s after the stall point
+MAX_STARTS=5
 
 die() { print -u2 "mtune: $*"; exit 1; }
 
@@ -41,12 +44,6 @@ if ! cmp -s "$DLL" "$MTUNE_DIR/ftd2xx64.dll"; then
     cp "$DLL" "$MTUNE_DIR/ftd2xx64.dll"
 fi
 
-# MTune remembers its last tab; started on the Shortcuts tab it hangs on
-# its splash screen under Wine. Always start on the ECU Tuning tab.
-for settings in "$WINEPREFIX"/drive_c/users/*/AppData/Roaming/MaxxECU/MaxxECU-MTune\ Settings.xml(N); do
-    sed -i '' 's#<ActiceTab>[1-9][0-9]*</ActiceTab>#<ActiceTab>0</ActiceTab>#' "$settings"
-done
-
 bridge_pid=
 if ! bridge_up; then
     mkdir -p "${BRIDGE_LOG:h}"
@@ -56,8 +53,42 @@ if ! bridge_up; then
     bridge_up || die "ftdi-bridge did not start; see $BRIDGE_LOG"
 fi
 
+# Under Wine, about every other start of MTune stops for good on its splash
+# screen ("updating version display"), with FTDI's own DLL as well as ours.
+# Its log shows where: "UpdateShortcutsTreeView" comes, "page show time"
+# (the main window) never does. So watch the log and start it again.
+mtune_pid=
+start_mtune() {
+    : >"$MTUNE_LOG"
+    "$WINE" MaxxECU.exe "$@" >>"$MTUNE_LOG" 2>&1 &
+    mtune_pid=$!
+}
+
+# 0: the main window is up (or MTune exited); 1: stuck on the splash screen
+main_window_up() {
+    local stalled_since=0
+    while kill -0 $mtune_pid 2>/dev/null; do
+        grep -q 'page show time' "$MTUNE_LOG" && return 0
+        if (( ! stalled_since )) && grep -q 'UpdateShortcutsTreeView' "$MTUNE_LOG"; then
+            stalled_since=$SECONDS
+        fi
+        (( stalled_since && SECONDS - stalled_since > SPLASH_STALL_SECS )) && return 1
+        sleep 1
+    done
+    return 0
+}
+
 cd "$MTUNE_DIR" || die "can't enter $MTUNE_DIR"
-"$WINE" MaxxECU.exe
+mkdir -p "${MTUNE_LOG:h}"
+for attempt in {1..$MAX_STARTS}; do
+    start_mtune "$@"   # e.g. a .MaxxECU-save to open, as a Windows path
+    main_window_up && break
+    print "mtune: stuck on the splash screen; starting MTune again ($attempt/$MAX_STARTS)" >>"$BRIDGE_LOG"
+    "${WINE:h}/wineserver" -k 2>/dev/null
+    wait $mtune_pid 2>/dev/null
+    sleep 2
+done
+wait $mtune_pid
 rc=$?
 # MTune keeps Wine helper processes around for a moment; let them finish.
 "${WINE:h}/wineserver" -w 2>/dev/null

@@ -4,6 +4,9 @@ Run **MaxxECU MTune**, the tuning software for MaxxECU engine management, on a M
 
 🇮🇩 **[Baca dalam Bahasa Indonesia →](README.id.md)**
 
+![MaxxECU MTune 1.162.1 running on a MacBook (Apple M1, macOS 26) under Wine, with the BMW S54 base map open offline](docs/mtune-macos.jpg)
+*MTune 1.162.1 on an Apple M1 MacBook (macOS 26), opened from the MaxxECU MTune app with one of MTune's own base maps (BMW S54 NA). Offline: no ECU connected.*
+
 | | Status |
 |---|---|
 | MTune 1.162 runs (Apple M1, macOS 26) | ✅ Opens, all menus and pages work, offline maps can be edited |
@@ -70,7 +73,7 @@ Traced with a simulated ECU (`FTD2XX_TRACE`): list devices, open by serial numbe
   FTD2XX_TRACE='Z:\tmp\ftd2xx-trace.txt' FTDI_BRIDGE_LOG=1 ~/Library/Application\ Support/maxxecu-macos/scripts/mtune
   ```
   The DLL's calls go to `/tmp/ftd2xx-trace.txt`; the bridge's to `~/Library/Logs/maxxecu-macos/bridge.log`. Please attach both when you open an issue.
-- **MTune sits on its splash screen ("updating version display") for minutes.** MTune reopens the tab you used last, and started on the **Shortcuts** tab it hangs under Wine. The launcher switches it back to **ECU Tuning** before every start, so quit MTune (in the Dock, or `pkill -f MaxxECU.exe`) and open it again from the app. The first start ever takes about a minute.
+- **MTune sometimes takes a minute or two to open.** Under Wine, about every other start of MTune stops for good on its splash screen ("MTune is updating version display…"). It happens with FTDI's own DLL too, so it isn't the USB bridge, and no network or settings change avoids it. MTune's log always stops right after `UpdateShortcutsTreeView`; on a good start the main window (`page show time`) follows one second later. Most likely a message between MTune's splash-screen thread and its main window gets lost in Wine. The launcher watches for this and starts MTune again by itself, up to 5 times, which costs about 35 seconds each time. Each restart is noted in `~/Library/Logs/maxxecu-macos/bridge.log`; MTune's own output is in `mtune.log` next to it.
 - **Wi-Fi scan messages in the log** (`WlanRegisterNotification … not implemented`) are harmless: Wine has no Wi-Fi API. Connecting over the MaxxECU Wi-Fi module is not supported.
 
 ## Building
