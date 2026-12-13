@@ -29,12 +29,13 @@ jobs:
         working-directory: bridge
         run: |
           export WINEDEBUG=-all WINEPREFIX=$RUNNER_TEMP/prefix
-          wine64 wineboot -i >/dev/null 2>&1 || true
+          wine=$(command -v wine64 || echo /usr/lib/wine/wine64)
+          "$wine" wineboot -i >/dev/null 2>&1 || true
           cp test/ft-test.exe .
-          wine64 ft-test.exe nobridge
+          "$wine" ft-test.exe nobridge
           python3 -I test/fake-bridge.py > /tmp/fake.log 2>&1 &
           sleep 1
-          wine64 ft-test.exe
+          "$wine" ft-test.exe
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -75,8 +76,8 @@ jobs:
           command -v cmake >/dev/null || brew install cmake
           bridge/build-universal.sh "$RUNNER_TEMP/bin"
           for f in "$RUNNER_TEMP"/bin/*; do
-            [[ $(lipo -archs "$f") == "x86_64 arm64" ]]
-            vtool -show-build "$f" | grep -q 'minos 11.0'
+            [[ $(lipo -archs "$f") == "x86_64 arm64" ]] || exit 1
+            [[ $(vtool -show-build "$f" | grep -c 'minos 11.0') == 2 ]] || exit 1
           done
       - uses: actions/upload-artifact@v4
         with:
@@ -85,9 +86,9 @@ jobs:
       - name: Committed binaries are universal and need only macOS
         run: |
           for f in bin/ftdi-bridge bin/exe-icon; do
-            lipo -archs "$f"
-            [[ $(lipo -archs "$f") == "x86_64 arm64" ]]
-            ! otool -L "$f" | tail -n +2 | grep -v -e '^\s*/usr/lib/' -e '^\s*/System/Library/'
+            echo "$f: $(lipo -archs "$f")"
+            [[ $(lipo -archs "$f") == "x86_64 arm64" ]] || exit 1
+            if otool -L "$f" | grep -E '^[[:space:]]' | grep -v -e '/usr/lib/' -e '/System/Library/'; then exit 1; fi
           done
 
   # What a user does: run install.sh on a clean Mac, no MTune downloaded yet.
