@@ -138,9 +138,12 @@ jobs:
           ( scripts/mtune > /tmp/mtune.log 2>&1 & )
           for i in {1..60}; do nc -z 127.0.0.1 9728 && break; sleep 1; done
           nc -z 127.0.0.1 9728
-          sleep 60
-          pgrep -fl MaxxECU.exe
+          # the main window is up once MTune logs "page show time"; the
+          # launcher restarts MTune if it stalls on its splash screen
+          for i in {1..300}; do grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log && break; sleep 1; done
           cat ~/Library/Logs/maxxecu-macos/bridge.log
+          grep -q 'page show time' ~/Library/Logs/maxxecu-macos/mtune.log
+          pgrep -fl MaxxECU.exe
           "${WINE%/wine}/wineserver" -k
       - name: Uninstall
         run: |
